@@ -1,0 +1,44 @@
+# compose.fraud-detect.yml
+#
+# Development override — mounts the local fraud_detect module into the
+# running backend and installs it in editable mode.
+#
+# Usage (from openimis-dist_dkr/):
+#   docker compose -f compose.yml -f compose.fraud-detect.yml up -d --no-deps --build backend migrations
+#
+# Or to apply just to the already-running backend:
+#   docker compose -f compose.yml -f compose.fraud-detect.yml up -d --no-deps backend
+
+services:
+  migrations:
+    volumes:
+      - ../openimis-be-fraud-detect_py:/openimis-be-fraud-detect
+      - ../openimis-be_py/openimis.json:/openimis-be/openimis.json
+    # Install the module before migrations run so makemigrations / migrate see it
+    # ML deps (scikit-learn etc.) are installed on first run only; subsequent
+    # restarts of the same container skip this step (fast path).
+    entrypoint: >
+      sh -c "python -c 'import sklearn' 2>/dev/null || pip install scikit-learn joblib numpy pandas -q;
+             pip install -e /openimis-be-fraud-detect --no-deps -q &&
+             /openimis-be/script/entrypoint.sh init"
+
+  backend:
+    volumes:
+      - ../openimis-be-fraud-detect_py:/openimis-be-fraud-detect
+      - ../openimis-be_py/openimis.json:/openimis-be/openimis.json
+    # Install the module on every container start
+    # ML deps (scikit-learn etc.) are installed on first run only; subsequent
+    # restarts of the same container skip this step (fast path).
+    entrypoint: >
+      sh -c "python -c 'import sklearn' 2>/dev/null || pip install scikit-learn joblib numpy pandas -q;
+             pip install -e /openimis-be-fraud-detect --no-deps -q &&
+             /openimis-be/script/entrypoint.sh start"
+
+  worker:
+    volumes:
+      - ../openimis-be-fraud-detect_py:/openimis-be-fraud-detect
+      - ../openimis-be_py/openimis.json:/openimis-be/openimis.json
+    entrypoint: >
+      sh -c "python -c 'import sklearn' 2>/dev/null || pip install scikit-learn joblib numpy pandas -q;
+             pip install -e /openimis-be-fraud-detect --no-deps -q &&
+             /openimis-be/script/entrypoint.sh worker"
